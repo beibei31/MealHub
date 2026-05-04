@@ -1,0 +1,34 @@
+{
+  "POST /api/seckill/1" : {
+    "transaction" : "POST /api/seckill/1",
+    "sampleCount" : 5000,
+    "errorCount" : 157,
+    "errorPct" : 3.14,
+    "meanResTime" : 1303.862799999999,
+    "medianResTime" : 1391.0,
+    "minResTime" : 2.0,
+    "maxResTime" : 2323.0,
+    "pct1ResTime" : 1763.0,
+    "pct2ResTime" : 1882.0,
+    "pct3ResTime" : 2219.9799999999996,
+    "throughput" : 1014.6103896103896,
+    "receivedKBytesPerSec" : 293.96829976663963,
+    "sentKBytesPerSec" : 192.9033948229505
+  },
+  "Total" : {
+    "transaction" : "Total",
+    "sampleCount" : 5000,
+    "errorCount" : 157,
+    "errorPct" : 3.14,
+    "meanResTime" : 1303.862799999999,
+    "medianResTime" : 1391.0,
+    "minResTime" : 2.0,
+    "maxResTime" : 2323.0,
+    "pct1ResTime" : 1763.0,
+    "pct2ResTime" : 1882.0,
+    "pct3ResTime" : 2219.9799999999996,
+    "throughput" : 1014.6103896103896,
+    "receivedKBytesPerSec" : 293.96829976663963,
+    "sentKBytesPerSec" : 192.9033948229505
+  }
+}

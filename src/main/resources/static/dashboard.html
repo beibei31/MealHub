@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MealHub - 高并发压测监控控制台</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        background: 'hsl(var(--background))',
+                        foreground: 'hsl(var(--foreground))',
+                        card: 'hsl(var(--card))',
+                        'card-foreground': 'hsl(var(--card-foreground))',
+                        primary: 'hsl(var(--primary))',
+                        'primary-foreground': 'hsl(var(--primary-foreground))',
+                        secondary: 'hsl(var(--secondary))',
+                        'secondary-foreground': 'hsl(var(--secondary-foreground))',
+                        muted: 'hsl(var(--muted))',
+                        'muted-foreground': 'hsl(var(--muted-foreground))',
+                        accent: 'hsl(var(--accent))',
+                        'accent-foreground': 'hsl(var(--accent-foreground))',
+                        destructive: 'hsl(var(--destructive))',
+                        'destructive-foreground': 'hsl(var(--destructive-foreground))',
+                        border: 'hsl(var(--border))',
+                        input: 'hsl(var(--input))',
+                        ring: 'hsl(var(--ring))',
+                    },
+                    fontFamily: {
+                        'mono': ['Fira Code', 'Monaco', 'Consolas', 'monospace'],
+                    },
+                    animation: {
+                        'pulse-glow': 'pulse-glow 2s ease-in-out infinite',
+                        'float': 'float 3s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        'pulse-glow': {
+                            '0%, 100%': { boxShadow: '0 0 5px rgba(59, 130, 246, 0.5)' },
+                            '50%': { boxShadow: '0 0 20px rgba(59, 130, 246, 0.8)' },
+                        },
+                        'float': {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-5px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- ECharts -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+
+    <!-- Vue 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+    <!-- Fira Code Font -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@300;400;500;600;700&display=swap">
+
+    <style>
+        :root {
+            --background: 222.2 84% 4.9%;
+            --foreground: 210 40% 98%;
+            --card: 222.2 84% 4.9%;
+            --card-foreground: 210 40% 98%;
+            --primary: 217.2 91.2% 59.8%;
+            --primary-foreground: 222.2 47.4% 11.2%;
+            --secondary: 217.2 32.6% 17.5%;
+            --secondary-foreground: 210 40% 98%;
+            --muted: 217.2 32.6% 17.5%;
+            --muted-foreground: 215 20.2% 65.1%;
+            --accent: 217.2 32.6% 17.5%;
+            --accent-foreground: 210 40% 98%;
+            --destructive: 0 62.8% 30.6%;
+            --destructive-foreground: 210 40% 98%;
+            --border: 217.2 32.6% 17.5%;
+            --input: 217.2 32.6% 17.5%;
+            --ring: 224.3 76.3% 48%;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: hsl(var(--background));
+            color: hsl(var(--foreground));
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            overflow-x: hidden;
+        }
+
+        /* 自定义滚动条 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: hsl(var(--muted));
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: hsl(var(--primary));
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: hsl(var(--primary) / 0.8);
+        }
+
+        /* 卡片悬停效果 */
+        .card-hover {
+            transition: all 0.3s ease;
+            border: 1px solid hsl(var(--border));
+        }
+
+        .card-hover:hover {
+            border-color: hsl(var(--primary) / 0.5);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px -15px rgba(0, 0, 0, 0.3);
+        }
+
+        /* 终端样式 */
+        .terminal {
+            background-color: #1E1E1E;
+            font-family: 'Fira Code', monospace;
+            border: 1px solid #333;
+            border-radius: 8px;
+        }
+
+        .terminal-header {
+            background: linear-gradient(90deg, #333, #222);
+            border-bottom: 1px solid #444;
+        }
+
+        .terminal-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+        }
+
+        .terminal-content {
+            overflow-y: auto;
+            height: 300px;
+            padding: 16px;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .log-info { color: #4EC9B0; }
+        .log-success { color: #6A9955; }
+        .log-warning { color: #CE9178; }
+        .log-error { color: #F44747; }
+        .log-redis { color: #D16969; }
+        .log-rocketmq { color: #569CD6; }
+        .log-database { color: #B5CEA8; }
+
+        /* 进度条 */
+        .progress-bar {
+            height: 8px;
+            background: hsl(var(--muted));
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #10B981, #3B82F6);
+            transition: width 0.5s ease;
+            border-radius: 4px;
+        }
+
+        .progress-fill.low {
+            background: linear-gradient(90deg, #EF4444, #F97316);
+            animation: pulse-glow 2s ease-in-out infinite;
+        }
+
+        /* 统计卡片 */
+        .stat-card {
+            background: linear-gradient(135deg, hsl(var(--card)) 0%, hsl(var(--muted)) 100%);
+            border: 1px solid hsl(var(--border));
+            border-radius: 12px;
+            padding: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, hsl(var(--primary)), transparent);
+        }
+
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: linear-gradient(90deg, hsl(var(--foreground)), hsl(var(--primary)));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1;
+        }
+
+        /* 图表容器 */
+        .chart-container {
+            background: hsl(var(--card));
+            border: 1px solid hsl(var(--border));
+            border-radius: 12px;
+            padding: 20px;
+            height: 400px;
+        }
+
+        /* 按钮样式 */
+        .btn-primary {
+            background: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--primary) / 0.8));
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 12px 24px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(59, 130, 246, 0.4);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: hsl(var(--foreground));
+            border: 1px solid hsl(var(--border));
+            border-radius: 8px;
+            padding: 12px 24px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-secondary:hover {
+            border-color: hsl(var(--primary));
+            background: hsl(var(--primary) / 0.1);
+        }
+
+        /* 输入框样式 */
+        .input-field {
+            background: hsl(var(--input));
+            border: 1px solid hsl(var(--border));
+            border-radius: 8px;
+            padding: 10px 16px;
+            color: hsl(var(--foreground));
+            font-size: 14px;
+            width: 100%;
+            transition: all 0.3s ease;
+        }
+
+        .input-field:focus {
+            outline: none;
+            border-color: hsl(var(--primary));
+            box-shadow: 0 0 0 3px hsl(var(--primary) / 0.2);
+        }
+
+        /* 响应式布局 */
+        @media (max-width: 1024px) {
+            .grid-cols-2 {
+                grid-template-columns: 1fr;
+            }
+
+            .stat-card {
+                padding: 16px;
+            }
+
+            .stat-value {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <!-- 顶部导航 -->
+        <header class="border-b border-border py-4 px-6">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center space-x-4">
+                    <div class="flex items-center space-x-2">
+                        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-purple-600 flex items-center justify-center">
+                            <i class="fas fa-bolt text-white"></i>
+                        </div>
+                        <h1 class="text-xl font-bold">MealHub 高并发压测监控控制台</h1>
+                    </div>
+                    <div class="hidden md:flex items-center space-x-2 text-sm text-muted-foreground">
+                        <span class="px-2 py-1 rounded-md bg-muted">Redis 6.2</span>
+                        <span class="px-2 py-1 rounded-md bg-muted">Spring Boot 3.3</span>
+                        <span class="px-2 py-1 rounded-md bg-muted">RocketMQ</span>
+                        <span class="px-2 py-1 rounded-md bg-muted">MySQL 8.0</span>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="text-sm">
+                        <div class="flex items-center space-x-2">
+                            <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                            <span>系统运行中</span>
+                        </div>
+                        <div class="text-xs text-muted-foreground">最后更新: {{ formattedTime }}</div>
+                    </div>
+                    <button class="btn-secondary text-sm" @click="toggleTheme">
+                        <i :class="theme === 'dark' ? 'fas fa-sun' : 'fas fa-moon'"></i>
+                        {{ theme === 'dark' ? '亮色模式' : '暗黑模式' }}
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <main class="p-6 space-y-6">
+            <!-- 第一行：控制面板和核心指标 -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- 左侧：压测控制台 -->
+                <div class="lg:col-span-2">
+                    <div class="card-hover stat-card">
+                        <div class="flex justify-between items-center mb-6">
+                            <h2 class="text-lg font-semibold flex items-center gap-2">
+                                <i class="fas fa-sliders-h text-primary"></i>
+                                压测控制台
+                            </h2>
+                            <div class="text-sm text-muted-foreground flex items-center gap-2">
+                                <i class="fas fa-server"></i>
+                                <span>服务状态: <span class="text-green-500">正常</span></span>
+                            </div>
+                        </div>
+
+                        <!-- 秒杀目标信息 -->
+                        <div class="mb-6">
+                            <div class="flex justify-between items-center mb-2">
+                                <h3 class="font-medium">秒杀目标 #{{ voucherId }}</h3>
+                                <span class="text-sm text-muted-foreground">库存监控</span>
+                            </div>
+                            <div class="space-y-4">
+                                <div>
+                                    <div class="flex justify-between text-sm mb-1">
+                                        <span>午餐优惠券 20元</span>
+                                        <span>{{ currentStock }} / {{ initialStock }} (剩余 {{ stockPercentage }}%)</span>
+                                    </div>
+                                    <div class="progress-bar">
+                                        <div class="progress-fill" :class="{ 'low': stockPercentage < 20 }"
+                                             :style="{ width: stockPercentage + '%' }"></div>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <div class="text-sm text-muted-foreground mb-1">商品ID</div>
+                                        <input type="number" v-model="voucherId" class="input-field" min="1" max="10">
+                                    </div>
+                                    <div>
+                                        <div class="text-sm text-muted-foreground mb-1">并发请求数</div>
+                                        <input type="number" v-model="concurrency" class="input-field" min="1" max="10000">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 控制按钮 -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <button class="btn-primary" @click="startStressTest" :disabled="isTesting">
+                                <i class="fas fa-bolt" :class="{ 'fa-spin': isTesting }"></i>
+                                {{ isTesting ? '压测进行中...' : '⚡ 发起高并发压测' }}
+                            </button>
+                            <button class="btn-secondary" @click="resetSystem">
+                                <i class="fas fa-redo"></i>
+                                重置 Redis 缓存与库存
+                            </button>
+                        </div>
+
+                        <!-- 压测配置 -->
+                        <div class="mt-6 pt-6 border-t border-border">
+                            <h4 class="font-medium mb-3">压测配置</h4>
+                            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                <div>
+                                    <div class="text-xs text-muted-foreground mb-1">持续时间</div>
+                                    <div class="flex items-center">
+                                        <input type="range" v-model="duration" min="10" max="120" class="w-full" @change="updateDuration">
+                                        <span class="ml-2 text-sm">{{ duration }}s</span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="text-xs text-muted-foreground mb-1">请求间隔</div>
+                                    <div class="flex items-center">
+                                        <input type="range" v-model="requestInterval" min="10" max="1000" class="w-full" @change="updateInterval">
+                                        <span class="ml-2 text-sm">{{ requestInterval }}ms</span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="text-xs text-muted-foreground mb-1">用户数量</div>
+                                    <input type="number" v-model="userCount" class="input-field text-sm py-1" min="1" max="10000">
+                                </div>
+                                <div>
+                                    <div class="text-xs text-muted-foreground mb-1">失败率模拟</div>
+                                    <div class="flex items-center">
+                                        <input type="range" v-model="failureRate" min="0" max="50" class="w-full">
+                                        <span class="ml-2 text-sm">{{ failureRate }}%</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧：核心数据看板 -->
+                <div class="space-y-6">
+                    <div class="grid grid-cols-2 gap-4">
+                        <!-- 总并发请求数 -->
+                        <div class="stat-card">
+                            <div class="flex justify-between items-start mb-2">
+                                <div class="text-sm text-muted-foreground">总并发请求数</div>
+                                <i class="fas fa-server text-blue-400"></i>
+                            </div>
+                            <div class="stat-value">{{ formatNumber(metrics.totalRequests) }}</div>
+                            <div class="text-xs text-muted-foreground mt-2">
+                                <span class="text-green-500">+{{ formatNumber(metrics.currentQPS) }}/s</span>
+                            </div>
+                        </div>
+
+                        <!-- 成功抢单数 -->
+                        <div class="stat-card">
+                            <div class="flex justify-between items-start mb-2">
+                                <div class="text-sm text-muted-foreground">成功抢单数</div>
+                                <i class="fas fa-check-circle text-green-400"></i>
+                            </div>
+                            <div class="stat-value">{{ formatNumber(metrics.successOrders) }}</div>
+                            <div class="text-xs text-muted-foreground mt-2">
+                                成功率: {{ successRate }}%
+                            </div>
+                        </div>
+
+                        <!-- Redis 拦截/限流数 -->
+                        <div class="stat-card">
+                            <div class="flex justify-between items-start mb-2">
+                                <div class="text-sm text-muted-foreground">Redis 拦截/限流数</div>
+                                <i class="fas fa-shield-alt text-yellow-400"></i>
+                            </div>
+                            <div class="stat-value">{{ formatNumber(metrics.rateLimited) }}</div>
+                            <div class="text-xs text-muted-foreground mt-2">
+                                限流率: {{ rateLimitPercentage }}%
+                            </div>
+                        </div>
+
+                        <!-- 错误/降级数 -->
+                        <div class="stat-card">
+                            <div class="flex justify-between items-start mb-2">
+                                <div class="text-sm text-muted-foreground">错误/降级数</div>
+                                <i class="fas fa-exclamation-triangle text-red-400"></i>
+                            </div>
+                            <div class="stat-value">{{ formatNumber(metrics.failures) }}</div>
+                            <div class="text-xs text-muted-foreground mt-2">
+                                失败率: {{ failurePercentage }}%
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 系统状态概览 -->
+                    <div class="card-hover p-4 border border-border rounded-lg">
+                        <h4 class="font-medium mb-3">系统状态概览</h4>
+                        <div class="space-y-3">
+                            <div class="flex justify-between items-center">
+                                <span class="text-sm">Redis 连接池</span>
+                                <div class="flex items-center space-x-2">
+                                    <div class="w-16 bg-muted rounded-full h-2">
+                                        <div class="bg-green-500 h-2 rounded-full" style="width: 85%"></div>
+                                    </div>
+                                    <span class="text-xs">85%</span>
+                                </div>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-sm">数据库连接</span>
+                                <div class="flex items-center space-x-2">
+                                    <div class="w-16 bg-muted rounded-full h-2">
+                                        <div class="bg-blue-500 h-2 rounded-full" style="width: 60%"></div>
+                                    </div>
+                                    <span class="text-xs">60%</span>
+                                </div>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-sm">RocketMQ 队列</span>
+                                <div class="flex items-center space-x-2">
+                                    <div class="w-16 bg-muted rounded-full h-2">
+                                        <div class="bg-purple-500 h-2 rounded-full" style="width: 45%"></div>
+                                    </div>
+                                    <span class="text-xs">45%</span>
+                                </div>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-sm">系统负载</span>
+                                <div class="flex items-center space-x-2">
+                                    <div class="w-16 bg-muted rounded-full h-2">
+                                        <div class="bg-orange-500 h-2 rounded-full" style="width: 70%"></div>
+                                    </div>
+                                    <span class="text-xs">70%</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 第二行：实时性能图表 -->
+            <div class="card-hover chart-container">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-lg font-semibold flex items-center gap-2">
+                        <i class="fas fa-chart-line text-primary"></i>
+                        实时性能监控 (QPS)
+                    </h2>
+                    <div class="flex items-center space-x-4">
+                        <div class="flex items-center space-x-2 text-sm">
+                            <div class="w-3 h-3 rounded-full bg-blue-500"></div>
+                            <span>QPS</span>
+                        </div>
+                        <div class="flex items-center space-x-2 text-sm">
+                            <div class="w-3 h-3 rounded-full bg-green-500"></div>
+                            <span>成功请求</span>
+                        </div>
+                        <div class="flex items-center space-x-2 text-sm">
+                            <div class="w-3 h-3 rounded-full bg-red-500"></div>
+                            <span>失败请求</span>
+                        </div>
+                        <button class="btn-secondary text-sm py-1 px-3" @click="toggleChartAutoUpdate">
+                            <i class="fas" :class="chartAutoUpdate ? 'fa-pause' : 'fa-play'"></i>
+                            {{ chartAutoUpdate ? '暂停' : '继续' }}
+                        </button>
+                    </div>
+                </div>
+                <div id="chart" style="width: 100%; height: 320px;"></div>
+            </div>
+
+            <!-- 第三行：全链路日志终端 -->
+            <div class="terminal">
+                <div class="terminal-header px-4 py-3 rounded-t-lg flex justify-between items-center">
+                    <div class="flex items-center">
+                        <div class="terminal-dot bg-red-500"></div>
+                        <div class="terminal-dot bg-yellow-500"></div>
+                        <div class="terminal-dot bg-green-500"></div>
+                        <span class="ml-3 font-mono text-sm">全链路日志终端</span>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <div class="text-xs text-muted-foreground">
+                            日志数量: {{ logs.length }}
+                        </div>
+                        <button class="text-xs btn-secondary py-1 px-2" @click="clearLogs">
+                            <i class="fas fa-trash"></i> 清空
+                        </button>
+                        <button class="text-xs btn-secondary py-1 px-2" @click="toggleAutoScroll">
+                            <i class="fas" :class="autoScroll ? 'fa-lock' : 'fa-unlock'"></i>
+                            {{ autoScroll ? '锁定' : '自动滚动' }}
+                        </button>
+                    </div>
+                </div>
+                <div class="terminal-content" ref="terminalContent">
+                    <div v-for="(log, index) in logs" :key="index" class="font-mono mb-1">
+                        <span class="log-info">[{{ log.time }}]</span>
+                        <span :class="'log-' + log.type"> {{ log.message }}</span>
+                    </div>
+                    <div v-if="logs.length === 0" class="text-center text-muted-foreground py-8">
+                        <i class="fas fa-terminal text-2xl mb-2"></i>
+                        <div>等待系统日志...</div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- 底部状态栏 -->
+        <footer class="border-t border-border py-3 px-6 text-sm text-muted-foreground">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center space-x-6">
+                    <div class="flex items-center space-x-2">
+                        <div class="w-2 h-2 rounded-full animate-pulse" :class="isTesting ? 'bg-red-500' : 'bg-green-500'"></div>
+                        <span>{{ isTesting ? '压测进行中' : '系统待命' }}</span>
+                    </div>
+                    <div>版本: v1.3.0</div>
+                    <div>系统时间: {{ currentTime }}</div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div>内存使用: {{ memoryUsage }}MB</div>
+                    <div>CPU: {{ cpuUsage }}%</div>
+                    <div>网络延迟: {{ networkLatency }}ms</div>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        const { createApp, ref, computed, onMounted, onUnmounted, nextTick } = Vue;
+
+        createApp({
+            setup() {
+                // 主题管理
+                const theme = ref('dark');
+                const toggleTheme = () => {
+                    theme.value = theme.value === 'dark' ? 'light' : 'dark';
+                    document.documentElement.className = theme.value;
+                };
+
+                // 压测控制台数据
+                const voucherId = ref(1);
+                const concurrency = ref(1000);
+                const currentStock = ref(500);
+                const initialStock = ref(500);
+                const isTesting = ref(false);
+                const duration = ref(30);
+                const requestInterval = ref(50);
+                const userCount = ref(1000);
+                const failureRate = ref(5);
+
+                // 核心指标数据
+                const metrics = ref({
+                    totalRequests: 12542,
+                    successOrders: 8745,
+                    rateLimited: 2341,
+                    failures: 1456,
+                    currentQPS: 0
+                });
+
+                // 实时图表数据
+                const chartData = ref({
+                    times: [],
+                    qps: [],
+                    success: [],
+                    failures: []
+                });
+
+                const chartAutoUpdate = ref(true);
+                let chartInstance = null;
+
+                // 日志数据
+                const logs = ref([]);
+                const autoScroll = ref(true);
+                const terminalContent = ref(null);
+
+                // 系统状态数据
+                const currentTime = ref('');
+                const formattedTime = ref('');
+                const memoryUsage = ref(128);
+                const cpuUsage = ref(24);
+                const networkLatency = ref(42);
+
+                // 计算属性
+                const stockPercentage = computed(() => {
+                    return Math.round((currentStock.value / initialStock.value) * 100);
+                });
+
+                const successRate = computed(() => {
+                    if (metrics.value.totalRequests === 0) return 0;
+                    return Math.round((metrics.value.successOrders / metrics.value.totalRequests) * 100);
+                });
+
+                const rateLimitPercentage = computed(() => {
+                    if (metrics.value.totalRequests === 0) return 0;
+                    return Math.round((metrics.value.rateLimited / metrics.value.totalRequests) * 100);
+                });
+
+                const failurePercentage = computed(() => {
+                    if (metrics.value.totalRequests === 0) return 0;
+                    return Math.round((metrics.value.failures / metrics.value.totalRequests) * 100);
+                });
+
+                // 方法
+                const formatNumber = (num) => {
+                    if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+                    if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
+                    return num.toString();
+                };
+
+                const addLog = (message, type = 'info') => {
+                    const now = new Date();
+                    const time = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+
+                    logs.value.push({
+                        time,
+                        message,
+                        type
+                    });
+
+                    // 限制日志数量
+                    if (logs.value.length > 200) {
+                        logs.value = logs.value.slice(-200);
+                    }
+
+                    // 自动滚动到底部
+                    if (autoScroll.value) {
+                        nextTick(() => {
+                            if (terminalContent.value) {
+                                terminalContent.value.scrollTop = terminalContent.value.scrollHeight;
+                            }
+                        });
+                    }
+                };
+
+                const clearLogs = () => {
+                    logs.value = [];
+                };
+
+                const toggleAutoScroll = () => {
+                    autoScroll.value = !autoScroll.value;
+                };
+
+                const startStressTest = () => {
+                    if (isTesting.value) return;
+
+                    isTesting.value = true;
+
+                    // 添加开始日志
+                    addLog(`开始高并发压测: 商品ID=${voucherId.value}, 并发数=${concurrency.value}, 持续时间=${duration.value}s`, 'info');
+                    addLog('初始化 Redis 连接池...', 'redis');
+                    addLog('预热本地缓存...', 'info');
+
+                    // 模拟压测过程
+                    let elapsed = 0;
+                    const interval = setInterval(() => {
+                        elapsed += 1;
+
+                        // 更新指标
+                        const newRequests = Math.floor(Math.random() * 100) + 50;
+                        const newSuccess = Math.floor(newRequests * (0.8 + Math.random() * 0.15));
+                        const newRateLimited = Math.floor(newRequests * 0.1);
+                        const newFailures = newRequests - newSuccess - newRateLimited;
+
+                        metrics.value.totalRequests += newRequests;
+                        metrics.value.successOrders += newSuccess;
+                        metrics.value.rateLimited += newRateLimited;
+                        metrics.value.failures += newFailures;
+                        metrics.value.currentQPS = newRequests;
+
+                        // 更新库存
+                        const stockReduction = Math.floor(newSuccess * 0.8);
+                        currentStock.value = Math.max(0, currentStock.value - stockReduction);
+
+                        // 添加实时日志
+                        if (elapsed % 3 === 0) {
+                            const logTypes = [
+                                { type: 'redis', message: `Redis 预扣减完成, 剩余库存 ${currentStock.value}` },
+                                { type: 'rocketmq', message: 'RocketMQ 异步排队消息发送成功' },
+                                { type: 'database', message: '订单落库完成, 事务提交' },
+                                { type: 'success', message: `用户 #${Math.floor(Math.random() * 10000)} 抢单成功` },
+                                { type: 'warning', message: `请求 ${newRateLimited} 个被限流拦截` }
+                            ];
+
+                            const randomLog = logTypes[Math.floor(Math.random() * logTypes.length)];
+                            addLog(randomLog.message, randomLog.type);
+                        }
+
+                        // 更新图表
+                        updateChartData(newRequests, newSuccess, newFailures);
+
+                        // 检查是否结束
+                        if (elapsed >= duration.value) {
+                            clearInterval(interval);
+                            isTesting.value = false;
+                            addLog(`压测完成! 总计请求: ${metrics.value.totalRequests}, 成功: ${metrics.value.successOrders}, 成功率: ${successRate.value}%`, 'success');
+                            metrics.value.currentQPS = 0;
+                        }
+                    }, 1000);
+                };
+
+                const resetSystem = () => {
+                    // 重置指标
+                    metrics.value = {
+                        totalRequests: 0,
+                        successOrders: 0,
+                        rateLimited: 0,
+                        failures: 0,
+                        currentQPS: 0
+                    };
+
+                    // 重置库存
+                    currentStock.value = initialStock.value;
+
+                    // 重置图表
+                    chartData.value = {
+                        times: [],
+                        qps: [],
+                        success: [],
+                        failures: []
+                    };
+
+                    // 初始化图表
+                    if (chartInstance) {
+                        initChart();
+                    }
+
+                    addLog('系统已重置: Redis 缓存已清空, 库存恢复初始值', 'info');
+                };
+
+                const updateDuration = () => {
+                    addLog(`压测持续时间更新为 ${duration.value} 秒`, 'info');
+                };
+
+                const updateInterval = () => {
+                    addLog(`请求间隔更新为 ${requestInterval.value} 毫秒`, 'info');
+                };
+
+                const toggleChartAutoUpdate = () => {
+                    chartAutoUpdate.value = !chartAutoUpdate.value;
+                    addLog(`图表自动更新 ${chartAutoUpdate.value ? '启用' : '禁用'}`, 'info');
+                };
+
+                // 图表相关方法
+                const initChart = () => {
+                    const chartDom = document.getElementById('chart');
+                    chartInstance = echarts.init(chartDom);
+
+                    const option = {
+                        backgroundColor: 'transparent',
+                        tooltip: {
+                            trigger: 'axis',
+                            backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                            borderColor: 'hsl(var(--primary))',
+                            textStyle: {
+                                color: 'hsl(var(--foreground))'
+                            },
+                            axisPointer: {
+                                type: 'line',
+                                lineStyle: {
+                                    color: 'hsl(var(--primary))',
+                                    width: 1
+                                }
+                            }
+                        },
+                        legend: {
+                            top: 10,
+                            textStyle: {
+                                color: 'hsl(var(--muted-foreground))'
+                            }
+                        },
+                        grid: {
+                            left: '3%',
+                            right: '4%',
+                            bottom: '3%',
+                            top: '15%',
+                            containLabel: true
+                        },
+                        xAxis: {
+                            type: 'category',
+                            boundaryGap: false,
+                            data: chartData.value.times,
+                            axisLine: {
+                                lineStyle: {
+                                    color: 'hsl(var(--border))'
+                                }
+                            },
+                            axisLabel: {
+                                color: 'hsl(var(--muted-foreground))'
+                            }
+                        },
+                        yAxis: {
+                            type: 'value',
+                            axisLine: {
+                                lineStyle: {
+                                    color: 'hsl(var(--border))'
+                                }
+                            },
+                            axisLabel: {
+                                color: 'hsl(var(--muted-foreground))'
+                            },
+                            splitLine: {
+                                lineStyle: {
+                                    color: 'hsl(var(--border) / 0.3)',
+                                    type: 'dashed'
+                                }
+                            }
+                        },
+                        series: [
+                            {
+                                name: 'QPS',
+                                type: 'line',
+                                smooth: true,
+                                lineStyle: {
+                                    width: 3,
+                                    color: '#3B82F6'
+                                },
+                                itemStyle: {
+                                    color: '#3B82F6'
+                                },
+                                areaStyle: {
+                                    color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                        { offset: 0, color: 'rgba(59, 130, 246, 0.5)' },
+                                        { offset: 1, color: 'rgba(59, 130, 246, 0.1)' }
+                                    ])
+                                },
+                                data: chartData.value.qps
+                            },
+                            {
+                                name: '成功请求',
+                                type: 'line',
+                                smooth: true,
+                                lineStyle: {
+                                    width: 2,
+                                    color: '#10B981'
+                                },
+                                itemStyle: {
+                                    color: '#10B981'
+                                },
+                                data: chartData.value.success
+                            },
+                            {
+                                name: '失败请求',
+                                type: 'line',
+                                smooth: true,
+                                lineStyle: {
+                                    width: 2,
+                                    color: '#EF4444'
+                                },
+                                itemStyle: {
+                                    color: '#EF4444'
+                                },
+                                data: chartData.value.failures
+                            }
+                        ]
+                    };
+
+                    chartInstance.setOption(option);
+
+                    // 窗口大小变化时重绘图表
+                    window.addEventListener('resize', () => {
+                        chartInstance.resize();
+                    });
+                };
+
+                const updateChartData = (qps, success, failures) => {
+                    const now = new Date();
+                    const time = `${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+
+                    chartData.value.times.push(time);
+                    chartData.value.qps.push(qps);
+                    chartData.value.success.push(success);
+                    chartData.value.failures.push(failures);
+
+                    // 限制数据点数
+                    if (chartData.value.times.length > 30) {
+                        chartData.value.times.shift();
+                        chartData.value.qps.shift();
+                        chartData.value.success.shift();
+                        chartData.value.failures.shift();
+                    }
+
+                    if (chartInstance && chartAutoUpdate.value) {
+                        chartInstance.setOption({
+                            xAxis: {
+                                data: chartData.value.times
+                            },
+                            series: [
+                                { data: chartData.value.qps },
+                                { data: chartData.value.success },
+                                { data: chartData.value.failures }
+                            ]
+                        });
+                    }
+                };
+
+                // 初始化图表数据
+                const initChartData = () => {
+                    const now = new Date();
+                    for (let i = 29; i >= 0; i--) {
+                        const time = new Date(now.getTime() - i * 1000);
+                        const timeStr = `${time.getMinutes().toString().padStart(2, '0')}:${time.getSeconds().toString().padStart(2, '0')}`;
+
+                        const qps = Math.floor(Math.random() * 50) + 30;
+                        const success = Math.floor(qps * (0.8 + Math.random() * 0.15));
+                        const failures = qps - success;
+
+                        chartData.value.times.push(timeStr);
+                        chartData.value.qps.push(qps);
+                        chartData.value.success.push(success);
+                        chartData.value.failures.push(failures);
+                    }
+                };
+
+                // 更新时间
+                const updateTime = () => {
+                    const now = new Date();
+                    currentTime.value = now.toLocaleTimeString();
+                    formattedTime.value = now.toLocaleString();
+                };
+
+                // 模拟系统状态更新
+                const updateSystemStatus = () => {
+                    memoryUsage.value = 128 + Math.floor(Math.random() * 64);
+                    cpuUsage.value = 20 + Math.floor(Math.random() * 30);
+                    networkLatency.value = 30 + Math.floor(Math.random() * 40);
+                };
+
+                // 初始化日志
+                const initLogs = () => {
+                    const initialLogs = [
+                        { type: 'info', message: '系统启动完成，所有服务就绪' },
+                        { type: 'redis', message: 'Redis 连接池初始化完成 (24 connections)' },
+                        { type: 'database', message: 'H2 数据库连接成功，表结构已加载' },
+                        { type: 'rocketmq', message: 'RocketMQ 生产者初始化完成 (mealhub-producer-group)' },
+                        { type: 'success', message: '优惠券缓存预热完成，库存: 500' },
+                        { type: 'info', message: '监控指标收集器已启动，等待压测命令...' }
+                    ];
+
+                    initialLogs.forEach(log => {
+                        const now = new Date();
+                        const time = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+                        logs.value.push({ time, ...log });
+                    });
+                };
+
+                // 生命周期钩子
+                onMounted(() => {
+                    // 初始化时间
+                    updateTime();
+                    setInterval(updateTime, 1000);
+
+                    // 初始化系统状态
+                    updateSystemStatus();
+                    setInterval(updateSystemStatus, 5000);
+
+                    // 初始化图表
+                    initChartData();
+                    initChart();
+
+                    // 初始化日志
+                    initLogs();
+
+                    // 模拟一些后台活动
+                    setInterval(() => {
+                        if (!isTesting.value && Math.random() > 0.7) {
+                            const randomQPS = Math.floor(Math.random() * 20) + 5;
+                            updateChartData(randomQPS, Math.floor(randomQPS * 0.9), Math.floor(randomQPS * 0.1));
+                        }
+                    }, 3000);
+                });
+
+                onUnmounted(() => {
+                    if (chartInstance) {
+                        chartInstance.dispose();
+                    }
+                });
+
+                return {
+                    // 数据
+                    theme,
+                    voucherId,
+                    concurrency,
+                    currentStock,
+                    initialStock,
+                    isTesting,
+                    duration,
+                    requestInterval,
+                    userCount,
+                    failureRate,
+                    metrics,
+                    logs,
+                    autoScroll,
+                    terminalContent,
+                    currentTime,
+                    formattedTime,
+                    memoryUsage,
+                    cpuUsage,
+                    networkLatency,
+                    chartAutoUpdate,
+
+                    // 计算属性
+                    stockPercentage,
+                    successRate,
+                    rateLimitPercentage,
+                    failurePercentage,
+
+                    // 方法
+                    toggleTheme,
+                    formatNumber,
+                    addLog,
+                    clearLogs,
+                    toggleAutoScroll,
+                    startStressTest,
+                    resetSystem,
+                    updateDuration,
+                    updateInterval,
+                    toggleChartAutoUpdate
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

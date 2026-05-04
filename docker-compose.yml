@@ -1,0 +1,66 @@
+services:
+  redis:
+    image: redis:7.2-alpine
+    container_name: mealhub-redis
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    restart: unless-stopped
+
+  mysql:
+    image: mysql:8.0
+    container_name: mealhub-mysql
+    ports:
+      - "3307:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: 123456
+      MYSQL_DATABASE: mealhub
+      TZ: Asia/Shanghai
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./my.cnf:/etc/mysql/conf.d/my.cnf:ro
+      - ./docker/mysql-init:/docker-entrypoint-initdb.d:ro
+    command:
+      - --default-authentication-plugin=mysql_native_password
+      - --server-id=1
+      - --log-bin=mysql-bin
+      - --binlog-format=ROW
+    restart: unless-stopped
+
+  namesrv:
+    image: apache/rocketmq:5.3.0
+    container_name: rmqnamesrv
+    ports:
+      - "9876:9876"
+    command: sh mqnamesrv
+    restart: unless-stopped
+
+  broker:
+    image: apache/rocketmq:5.3.0
+    container_name: rmqbroker
+    ports:
+      - 10909:10909
+      - 10911:10911
+    environment:
+      - NAMESRV_ADDR=rmqnamesrv:9876
+    command: >
+      sh -c "echo 'brokerIP1 = 127.0.0.1' > /home/rocketmq/rocketmq-5.3.0/conf/broker.conf && 
+             echo 'autoCreateTopicEnable = true' >> /home/rocketmq/rocketmq-5.3.0/conf/broker.conf && 
+             sh mqbroker -n rmqnamesrv:9876 -c /home/rocketmq/rocketmq-5.3.0/conf/broker.conf"
+    depends_on:
+      - namesrv
+
+  canal-server:
+    image: canal/canal-server:v1.1.7
+    container_name: canal-server
+    ports:
+      - "11111:11111"
+    depends_on:
+      - mysql
+    restart: unless-stopped
+    volumes:
+      - ./docker/canal/conf/canal.properties:/home/admin/canal-server/conf/canal.properties
+      - ./docker/canal/conf/mealhub:/home/admin/canal-server/conf/mealhub
+
+volumes:
+  mysql-data:

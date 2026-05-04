@@ -1,0 +1,1 @@
+{"clientDatas":[{"clientIdentity":{"clientId":1001,"destination":"mealhub","filter":"mealhub.voucher"},"cursor":{"identity":{"slaveId":-1,"sourceAddress":{"address":"mealhub-mysql","port":3306}},"postion":{"gtid":"","included":false,"journalName":"mysql-bin.000005","position":6028,"serverId":1,"timestamp":1777364859000}}}],"destination":"mealhub"}

@@ -1,0 +1,76 @@
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3307/mealhub?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: root
+    password: 123456
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+  sql:
+    init:
+      mode: always
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      lettuce:
+        pool:
+          max-active: 500 # 提升 Redis 连接池大小
+          max-wait: 5000ms
+
+rocketmq:
+  name-server: localhost:9876
+  producer:
+    group: mealhub-seckill-group
+    send-message-timeout: 10000
+    vip-channel-enabled: false
+
+mealhub:
+  mq:
+    enabled: true
+    compensation-interval-ms: 60000
+    compensation-max-retries: 3
+  order:
+    # 与 RocketMQ 默认 delay level 14（约 10 分钟）及业务口径一致；mq.enabled=false 时供 LocalAsync 线程 sleep
+    timeout-ms: 600000
+    # Broker 默认档位：14≈10min；缩时验证时临时改为 5（≈1min）
+    mq-timeout-delay-level: 14
+  cache:
+    voucher-ttl-seconds: 120
+    null-ttl-seconds: 30
+    logical-expire-seconds: 60
+    # Benchmark only: true forces /api/voucher/{id} to bypass Caffeine/Redis and query MySQL directly.
+    force-db: false
+  ratelimit:
+    seckill:
+      window-seconds: 10
+      max-requests: 100000
+  canal:
+    enabled: true
+    host: 127.0.0.1
+    port: 11111
+    destination: mealhub
+    username:
+    password:
+    filter: mealhub.voucher
+    batch-size: 100
+    poll-interval-ms: 1000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,prometheus
+
+server:
+  port: 8080
+  tomcat:
+    threads:
+      max: 1000
+      min-spare: 100
+    accept-count: 2000

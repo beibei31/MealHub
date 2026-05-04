@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mvn clean *)",
+      "Bash(jobs)",
+      "Bash(timeout 10s mvn spring-boot:run -DskipTests)",
+      "Bash(docker-compose up *)",
+      "Bash(netstat -ano)",
+      "Read(//tmp/**)",
+      "Bash(curl -s http://localhost:8080/)",
+      "Bash(curl -s http://localhost:8080/index.html)",
+      "Bash(awk '{print $5}')",
+      "Bash(taskkill //F //PID 32868)",
+      "Bash(curl -s -I http://localhost:8080/index.html)",
+      "Bash(curl -s -I http://localhost:8080/swagger-ui/index.html)",
+      "Bash(curl -s http://localhost:8080/dashboard.html)"
+    ]
+  }
+}

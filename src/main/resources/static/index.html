@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MealHub 秒杀系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+            color: white;
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        @media (max-width: 768px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+        }
+
+        .card h2 {
+            color: #4a5568;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card h2 i {
+            color: #667eea;
+        }
+
+        .voucher-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .info-item {
+            background: #f7fafc;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .info-label {
+            font-size: 0.85rem;
+            color: #718096;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .info-value {
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: #2d3748;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #4a5568;
+            font-weight: 500;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            background: linear-gradient(to right, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 14px 25px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-primary {
+            background: linear-gradient(to right, #667eea, #764ba2);
+        }
+
+        .btn-success {
+            background: linear-gradient(to right, #38a169, #2f855a);
+        }
+
+        .btn-danger {
+            background: linear-gradient(to right, #e53e3e, #c53030);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(to right, #718096, #4a5568);
+        }
+
+        .logs {
+            margin-top: 30px;
+        }
+
+        .log-container {
+            background: #1a202c;
+            color: #e2e8f0;
+            border-radius: 8px;
+            padding: 20px;
+            height: 300px;
+            overflow-y: auto;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+
+        .log-entry {
+            margin-bottom: 8px;
+            padding: 5px 10px;
+            border-radius: 4px;
+            background: rgba(255,255,255,0.05);
+        }
+
+        .log-success {
+            color: #68d391;
+            border-left: 3px solid #68d391;
+        }
+
+        .log-error {
+            color: #fc8181;
+            border-left: 3px solid #fc8181;
+        }
+
+        .log-info {
+            color: #63b3ed;
+            border-left: 3px solid #63b3ed;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .status-online {
+            background: #38a169;
+            animation: pulse 2s infinite;
+        }
+
+        .status-offline {
+            background: #e53e3e;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .metric-item {
+            background: #f7fafc;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .metric-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #667eea;
+            margin: 10px 0;
+        }
+
+        .metric-label {
+            color: #718096;
+            font-size: 0.9rem;
+        }
+    </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1><i class="fas fa-bolt"></i> MealHub 秒杀系统</h1>
+            <p>高性能秒杀解决方案演示系统</p>
+            <div style="margin-top: 10px;">
+                <span class="status-indicator status-online"></span>
+                <span id="apiStatus">API 已连接</span>
+            </div>
+        </header>
+
+        <div class="dashboard">
+            <!-- 左侧：优惠券信息 -->
+            <div class="card">
+                <h2><i class="fas fa-ticket-alt"></i> 优惠券信息</h2>
+                <div class="voucher-info" id="voucherInfo">
+                    <!-- 动态加载优惠券信息 -->
+                </div>
+                <div class="form-group">
+                    <label for="voucherId">优惠券ID</label>
+                    <input type="number" id="voucherId" value="1" min="1" max="2">
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <button class="btn btn-primary" onclick="queryVoucher()">
+                        <i class="fas fa-search"></i> 查询优惠券
+                    </button>
+                    <button class="btn btn-secondary" onclick="refreshVoucher()">
+                        <i class="fas fa-sync-alt"></i> 刷新缓存
+                    </button>
+                </div>
+            </div>
+
+            <!-- 右侧：秒杀操作 -->
+            <div class="card">
+                <h2><i class="fas fa-shopping-cart"></i> 秒杀下单</h2>
+                <div class="form-group">
+                    <label for="userId">用户ID</label>
+                    <input type="number" id="userId" value="1001" min="1">
+                </div>
+                <div class="form-group">
+                    <label for="seckillVoucherId">优惠券ID</label>
+                    <input type="number" id="seckillVoucherId" value="1" min="1" max="2">
+                </div>
+                <button class="btn btn-success" onclick="seckill()" id="seckillBtn">
+                    <i class="fas fa-bolt"></i> 立即秒杀
+                </button>
+                <div style="margin-top: 20px;">
+                    <button class="btn btn-secondary" onclick="batchSeckill()" id="batchBtn">
+                        <i class="fas fa-users"></i> 批量测试 (10用户)
+                    </button>
+                    <button class="btn btn-danger" onclick="resetStock()" style="margin-top: 10px;">
+                        <i class="fas fa-redo"></i> 重置库存
+                    </button>
+                </div>
+            </div>
+
+            <!-- 下方左侧：订单管理 -->
+            <div class="card">
+                <h2><i class="fas fa-clipboard-list"></i> 订单管理</h2>
+                <div class="form-group">
+                    <label for="orderId">订单ID</label>
+                    <input type="number" id="orderId" placeholder="输入订单ID进行支付">
+                </div>
+                <button class="btn btn-primary" onclick="payOrder()">
+                    <i class="fas fa-credit-card"></i> 支付订单
+                </button>
+                <div class="form-group" style="margin-top: 20px;">
+                    <label for="setStockVoucherId">设置库存</label>
+                    <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 10px;">
+                        <input type="number" id="setStockVoucherId" placeholder="优惠券ID" value="1">
+                        <input type="number" id="newStock" placeholder="新库存" value="100">
+                    </div>
+                </div>
+                <button class="btn btn-secondary" onclick="setStock()">
+                    <i class="fas fa-boxes"></i> 设置库存
+                </button>
+            </div>
+
+            <!-- 下方右侧：系统监控 -->
+            <div class="card">
+                <h2><i class="fas fa-chart-line"></i> 系统监控</h2>
+                <div class="metrics">
+                    <div class="metric-item">
+                        <div class="metric-label">秒杀成功</div>
+                        <div class="metric-value" id="metricSuccess">0</div>
+                    </div>
+                    <div class="metric-item">
+                        <div class="metric-label">秒杀失败</div>
+                        <div class="metric-value" id="metricFail">0</div>
+                    </div>
+                    <div class="metric-item">
+                        <div class="metric-label">限流拦截</div>
+                        <div class="metric-value" id="metricBlocked">0</div>
+                    </div>
+                    <div class="metric-item">
+                        <div class="metric-label">在线用户</div>
+                        <div class="metric-value" id="metricUsers">1</div>
+                    </div>
+                </div>
+                <div style="margin-top: 20px;">
+                    <button class="btn btn-secondary" onclick="refreshMetrics()">
+                        <i class="fas fa-sync-alt"></i> 刷新指标
+                    </button>
+                    <button class="btn btn-secondary" onclick="clearLogs()" style="margin-top: 10px;">
+                        <i class="fas fa-trash-alt"></i> 清空日志
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 日志面板 -->
+        <div class="card logs">
+            <h2><i class="fas fa-terminal"></i> 系统日志</h2>
+            <div class="log-container" id="logContainer">
+                <!-- 日志将动态显示在这里 -->
+                <div class="log-entry log-info">系统启动成功，等待操作...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8080/api';
+        let logs = [];
+        let orderHistory = [];
+
+        // 添加日志
+        function addLog(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = {
+                time: timestamp,
+                message: message,
+                type: type
+            };
+            logs.unshift(logEntry);
+
+            // 限制日志数量
+            if (logs.length > 50) logs = logs.slice(0, 50);
+
+            updateLogDisplay();
+        }
+
+        // 更新日志显示
+        function updateLogDisplay() {
+            const container = document.getElementById('logContainer');
+            container.innerHTML = '';
+
+            logs.forEach(log => {
+                const div = document.createElement('div');
+                div.className = `log-entry log-${log.type}`;
+                div.innerHTML = `<strong>[${log.time}]</strong> ${log.message}`;
+                container.appendChild(div);
+            });
+        }
+
+        // 清空日志
+        function clearLogs() {
+            logs = [];
+            updateLogDisplay();
+            addLog('日志已清空', 'info');
+        }
+
+        // API 调用辅助函数
+        async function callApi(endpoint, method = 'GET', data = null) {
+            const url = `${API_BASE}${endpoint}`;
+            const options = {
+                method: method,
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            };
+
+            if (data && (method === 'POST' || method === 'PUT')) {
+                options.body = JSON.stringify(data);
+            }
+
+            try {
+                addLog(`请求: ${method} ${url}`, 'info');
+                const response = await fetch(url, options);
+                const result = await response.json();
+
+                if (result.success) {
+                    addLog(`成功: ${result.message}`, 'success');
+                } else {
+                    addLog(`失败: ${result.message}`, 'error');
+                }
+
+                return result;
+            } catch (error) {
+                addLog(`错误: ${error.message}`, 'error');
+                return { success: false, message: error.message };
+            }
+        }
+
+        // 查询优惠券
+        async function queryVoucher() {
+            const voucherId = document.getElementById('voucherId').value;
+            const result = await callApi(`/voucher/${voucherId}`);
+
+            if (result.success && result.data) {
+                const voucher = result.data.voucher;
+                const expired = result.data.expired;
+
+                document.getElementById('voucherInfo').innerHTML = `
+                    <div class="info-item">
+                        <div class="info-label">优惠券ID</div>
+                        <div class="info-value">${voucher.id}</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">标题</div>
+                        <div class="info-value">${voucher.title}</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">库存</div>
+                        <div class="info-value">${voucher.stock}</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">价格</div>
+                        <div class="info-value">¥${(voucher.price / 100).toFixed(2)}</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">缓存状态</div>
+                        <div class="info-value">${expired ? '已过期' : '有效'}</div>
+                    </div>
+                `;
+            }
+        }
+
+        // 刷新缓存（通过更新优惠券触发缓存失效）
+        async function refreshVoucher() {
+            const voucherId = document.getElementById('voucherId').value;
+            const result = await callApi(`/voucher/${voucherId}`);
+            addLog(`缓存已刷新，重新查询优惠券`, 'info');
+        }
+
+        // 秒杀下单
+        async function seckill() {
+            const voucherId = document.getElementById('seckillVoucherId').value;
+            const userId = document.getElementById('userId').value;
+
+            const btn = document.getElementById('seckillBtn');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 秒杀中...';
+            btn.disabled = true;
+
+            const result = await callApi(`/seckill/${voucherId}`, 'POST', { userId: parseInt(userId) });
+
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+
+            if (result.success && result.data) {
+                const orderId = result.data;
+                document.getElementById('orderId').value = orderId;
+                orderHistory.push({
+                    orderId: orderId,
+                    userId: userId,
+                    voucherId: voucherId,
+                    time: new Date().toLocaleTimeString()
+                });
+
+                // 自动刷新优惠券信息
+                setTimeout(queryVoucher, 500);
+                setTimeout(refreshMetrics, 1000);
+            }
+        }
+
+        // 批量测试
+        async function batchSeckill() {
+            const voucherId = document.getElementById('seckillVoucherId').value;
+            const baseUserId = parseInt(document.getElementById('userId').value);
+            const batchBtn = document.getElementById('batchBtn');
+
+            batchBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 批量测试中...';
+            batchBtn.disabled = true;
+
+            let successCount = 0;
+            let failCount = 0;
+
+            // 创建10个并发请求
+            const promises = [];
+            for (let i = 0; i < 10; i++) {
+                const userId = baseUserId + i;
+                promises.push(
+                    callApi(`/seckill/${voucherId}`, 'POST', { userId: userId })
+                        .then(result => {
+                            if (result.success) {
+                                successCount++;
+                                addLog(`用户 ${userId} 秒杀成功，订单ID: ${result.data}`, 'success');
+                            } else {
+                                failCount++;
+                                addLog(`用户 ${userId} 秒杀失败: ${result.message}`, 'error');
+                            }
+                        })
+                );
+            }
+
+            await Promise.all(promises);
+
+            addLog(`批量测试完成: 成功 ${successCount} 次，失败 ${failCount} 次`, 'info');
+
+            batchBtn.innerHTML = '<i class="fas fa-users"></i> 批量测试 (10用户)';
+            batchBtn.disabled = false;
+
+            setTimeout(queryVoucher, 500);
+            setTimeout(refreshMetrics, 1000);
+        }
+
+        // 支付订单
+        async function payOrder() {
+            const orderId = document.getElementById('orderId').value;
+            if (!orderId) {
+                addLog('请输入订单ID', 'error');
+                return;
+            }
+
+            const result = await callApi(`/order/${orderId}/pay`, 'POST');
+            if (result.success) {
+                addLog(`订单 ${orderId} 支付成功`, 'success');
+            }
+        }
+
+        // 设置库存
+        async function setStock() {
+            const voucherId = document.getElementById('setStockVoucherId').value;
+            const stock = document.getElementById('newStock').value;
+
+            const result = await callApi(`/admin/voucher/${voucherId}/stock/${stock}`, 'POST');
+            if (result.success) {
+                addLog(`优惠券 ${voucherId} 库存已设置为 ${stock}`, 'success');
+                setTimeout(queryVoucher, 500);
+            }
+        }
+
+        // 重置库存
+        async function resetStock() {
+            const voucherId = document.getElementById('seckillVoucherId').value;
+            const result = await callApi(`/admin/voucher/${voucherId}/stock/100`, 'POST');
+            if (result.success) {
+                addLog(`优惠券 ${voucherId} 库存已重置为 100`, 'success');
+                setTimeout(queryVoucher, 500);
+            }
+        }
+
+        // 刷新监控指标
+        async function refreshMetrics() {
+            try {
+                const response = await fetch('http://localhost:8080/actuator/metrics/mealhub.seckill.success');
+                const data = await response.json();
+                if (data && data.measurements && data.measurements.length > 0) {
+                    document.getElementById('metricSuccess').textContent = data.measurements[0].value;
+                }
+
+                const failResponse = await fetch('http://localhost:8080/actuator/metrics/mealhub.seckill.fail');
+                const failData = await failResponse.json();
+                if (failData && failData.measurements && failData.measurements.length > 0) {
+                    document.getElementById('metricFail').textContent = failData.measurements[0].value;
+                }
+
+                const blockedResponse = await fetch('http://localhost:8080/actuator/metrics/mealhub.ratelimit.blocked');
+                const blockedData = await blockedResponse.json();
+                if (blockedData && blockedData.measurements && blockedData.measurements.length > 0) {
+                    document.getElementById('metricBlocked').textContent = blockedData.measurements[0].value;
+                }
+
+                addLog('监控指标已更新', 'info');
+            } catch (error) {
+                console.error('获取指标失败:', error);
+            }
+        }
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 自动查询优惠券1
+            setTimeout(queryVoucher, 500);
+
+            // 刷新指标
+            setTimeout(refreshMetrics, 1000);
+
+            // 每10秒自动刷新指标
+            setInterval(refreshMetrics, 10000);
+
+            addLog('前端界面初始化完成', 'success');
+        });
+    </script>
+</body>
+</html>
