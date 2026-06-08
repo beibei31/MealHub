@@ -57,7 +57,7 @@ mealhub:
     destination: mealhub
     username:
     password:
-    filter: mealhub.voucher
+    filter: mealhub\.voucher,mealhub\.voucher_order
     batch-size: 100
     poll-interval-ms: 1000
 

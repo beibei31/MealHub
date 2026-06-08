@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @Service
@@ -46,6 +47,7 @@ public class OrderService {
             order.setStatus(0);
             order.setCreateTime(LocalDateTime.now());
             voucherOrderRepository.save(order);
+            updateSeckillStatus(event.orderId(), "SUCCESS");
             bizMetrics.incOrderCreated();
         } catch (DataIntegrityViolationException ex) {
             log.info("[重复消费] 订单已存在或主键冲突，忽略 orderId={}, userId={}, voucherId={}, cause={}",
@@ -75,6 +77,7 @@ public class OrderService {
         }
         order.setStatus(2);
         voucherOrderRepository.save(order);
+        updateSeckillStatus(orderId, "CANCELLED");
 
         String stockKey = "seckill:stock:" + order.getVoucherId();
         String orderUserSetKey = "seckill:order:user:" + order.getVoucherId();
@@ -87,5 +90,14 @@ public class OrderService {
         }
         bizMetrics.incOrderCancelledTimeout();
         log.info("Cancelled unpaid order and Lua rollback stock+user set, orderId={}", orderId);
+    }
+
+    private void updateSeckillStatus(Long orderId, String status) {
+        try {
+            stringRedisTemplate.opsForValue()
+                    .set("seckill:order:status:" + orderId, status, 300, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            log.error("Failed to update seckill status for orderId={} status={}", orderId, status, e);
+        }
     }
 }

@@ -107,22 +107,39 @@ public class CanalClientRunner {
             }
 
             String table = entry.getHeader().getTableName();
-            if (!"voucher".equalsIgnoreCase(table)) {
-                continue;
-            }
-
             for (CanalEntry.RowData rowData : rowChange.getRowDatasList()) {
-                List<CanalEntry.Column> columns = eventType == CanalEntry.EventType.DELETE
-                        ? rowData.getBeforeColumnsList()
-                        : rowData.getAfterColumnsList();
-                extractVoucherId(columns).ifPresent(binlogEventAdapter::onVoucherRowChanged);
+                if ("voucher".equalsIgnoreCase(table)) {
+                    List<CanalEntry.Column> columns = eventType == CanalEntry.EventType.DELETE
+                            ? rowData.getBeforeColumnsList()
+                            : rowData.getAfterColumnsList();
+                    extractLongColumn(columns, "id").ifPresent(binlogEventAdapter::onVoucherRowChanged);
+                } else if ("voucher_order".equalsIgnoreCase(table)) {
+                    handleVoucherOrderRow(rowData, eventType);
+                }
             }
         }
     }
 
-    private Optional<Long> extractVoucherId(List<CanalEntry.Column> columns) {
+    private void handleVoucherOrderRow(CanalEntry.RowData rowData, CanalEntry.EventType eventType) {
+        if (eventType == CanalEntry.EventType.INSERT) {
+            extractLongColumn(rowData.getAfterColumnsList(), "id")
+                    .ifPresent(binlogEventAdapter::onOrderCreated);
+        } else if (eventType == CanalEntry.EventType.UPDATE) {
+            Integer beforeStatus = extractIntColumn(rowData.getBeforeColumnsList(), "status");
+            Integer afterStatus = extractIntColumn(rowData.getAfterColumnsList(), "status");
+            if (beforeStatus != null && beforeStatus == 0 && afterStatus != null && afterStatus == 2) {
+                Long voucherId = extractLongColumn(rowData.getAfterColumnsList(), "voucher_id").orElse(null);
+                Long userId = extractLongColumn(rowData.getAfterColumnsList(), "user_id").orElse(null);
+                if (voucherId != null && userId != null) {
+                    binlogEventAdapter.onOrderCancelled(voucherId, userId);
+                }
+            }
+        }
+    }
+
+    private Optional<Long> extractLongColumn(List<CanalEntry.Column> columns, String columnName) {
         for (CanalEntry.Column column : columns) {
-            if ("id".equalsIgnoreCase(column.getName())) {
+            if (columnName.equalsIgnoreCase(column.getName())) {
                 try {
                     return Optional.of(Long.parseLong(column.getValue()));
                 } catch (Exception ignored) {
@@ -131,6 +148,19 @@ public class CanalClientRunner {
             }
         }
         return Optional.empty();
+    }
+
+    private Integer extractIntColumn(List<CanalEntry.Column> columns, String columnName) {
+        for (CanalEntry.Column column : columns) {
+            if (columnName.equalsIgnoreCase(column.getName())) {
+                try {
+                    return Integer.parseInt(column.getValue());
+                } catch (Exception ignored) {
+                    return null;
+                }
+            }
+        }
+        return null;
     }
 
     private void sleep(int ms) {

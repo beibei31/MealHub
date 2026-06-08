@@ -2,6 +2,7 @@ package com.mealhub.ratelimit;
 
 import com.mealhub.config.props.SeckillRateLimitProperties;
 import com.mealhub.metrics.BizMetrics;
+import com.mealhub.seckill.SeckillCircuitBreaker;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -33,16 +34,22 @@ public class RateLimitAspect {
 
     private final StringRedisTemplate stringRedisTemplate;
     private final SeckillRateLimitProperties seckillRateLimitProperties;
+    private final SeckillCircuitBreaker circuitBreaker;
     private final BizMetrics bizMetrics;
 
     @Around("@annotation(rateLimit)")
     public Object around(ProceedingJoinPoint joinPoint, RateLimit rateLimit) throws Throwable {
         HttpServletRequest request = currentRequest();
         String uri = request.getRequestURI();
+        boolean isSeckill = uri.startsWith("/api/seckill");
+
+        if (isSeckill && circuitBreaker.isOpen()) {
+            throw new IllegalStateException("系统繁忙，请稍后再试");
+        }
 
         int windowSeconds = rateLimit.windowSeconds();
         int maxRequests = rateLimit.maxRequests();
-        if (uri.startsWith("/api/seckill")) {
+        if (isSeckill) {
             windowSeconds = seckillRateLimitProperties.windowSeconds();
             maxRequests = seckillRateLimitProperties.maxRequests();
         }
@@ -53,17 +60,27 @@ public class RateLimitAspect {
         String key = buildKey(rateLimit.keyType(), ip, userId, uri);
         long now = Instant.now().toEpochMilli();
         String member = now + "-" + Thread.currentThread().getId();
-        Long allowed = stringRedisTemplate.execute(
-                RATE_LIMIT_SCRIPT,
-                List.of(key),
-                String.valueOf(now),
-                String.valueOf(windowSeconds * 1000L),
-                String.valueOf(maxRequests),
-                String.valueOf(windowSeconds + 5L),
-                member);
-        if (allowed == null || allowed == 0L) {
-            bizMetrics.incRateLimitBlocked();
-            throw new IllegalStateException(rateLimit.message());
+        try {
+            Long allowed = stringRedisTemplate.execute(
+                    RATE_LIMIT_SCRIPT,
+                    List.of(key),
+                    String.valueOf(now),
+                    String.valueOf(windowSeconds * 1000L),
+                    String.valueOf(maxRequests),
+                    String.valueOf(windowSeconds + 5L),
+                    member);
+            if (allowed == null || allowed == 0L) {
+                bizMetrics.incRateLimitBlocked();
+                throw new IllegalStateException(rateLimit.message());
+            }
+            if (isSeckill) {
+                circuitBreaker.recordSuccess();
+            }
+        } catch (Exception e) {
+            if (isSeckill) {
+                circuitBreaker.recordFailure();
+            }
+            throw e;
         }
 
         return joinPoint.proceed();

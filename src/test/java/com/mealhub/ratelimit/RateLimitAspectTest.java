@@ -2,6 +2,7 @@ package com.mealhub.ratelimit;
 
 import com.mealhub.config.props.SeckillRateLimitProperties;
 import com.mealhub.metrics.BizMetrics;
+import com.mealhub.seckill.SeckillCircuitBreaker;
 import jakarta.servlet.http.HttpServletRequest;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.junit.jupiter.api.AfterEach;
@@ -26,8 +27,9 @@ import static org.mockito.Mockito.when;
 class RateLimitAspectTest {
     private final StringRedisTemplate stringRedisTemplate = mock(StringRedisTemplate.class);
     private final SeckillRateLimitProperties properties = new SeckillRateLimitProperties(10, 5);
+    private final SeckillCircuitBreaker circuitBreaker = mock(SeckillCircuitBreaker.class);
     private final BizMetrics bizMetrics = mock(BizMetrics.class);
-    private final RateLimitAspect aspect = new RateLimitAspect(stringRedisTemplate, properties, bizMetrics);
+    private final RateLimitAspect aspect = new RateLimitAspect(stringRedisTemplate, properties, circuitBreaker, bizMetrics);
     private final ProceedingJoinPoint joinPoint = mock(ProceedingJoinPoint.class);
     private final RateLimit rateLimit = mock(RateLimit.class);
 
